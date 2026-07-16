@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Strategy Implementation Simulator — BUS4250</title>
+<style>
+  /* ============================================================
+     PALETTE — deep burgundy/rose + teal (bright mode only)
+     A fresh scheme, distinct from earlier activities.
+     ============================================================ */
+  :root{
+    --bg:#f7eff1;              /* warm blush page background */
+    --surface:#ffffff;
+    --surface-2:#fbf4f5;
+    --ink:#2a1720;
+    --ink-soft:#574350;
+    --ink-faint:#856c78;
+    --line:#ecdfe3;
+    --brand:#9f1239;          /* deep rose / burgundy */
+    --brand-2:#be123c;
+    --accent:#0f766e;         /* teal accent */
+    --correct:#0f6b3d;
+    --correct-bg:#e5f6ec;
+    --wrong:#4a3640;          /* deep mauve-slate (not red-only) */
+    --wrong-bg:#f3ecef;
+    --note:#8a5a00;
+    --note-bg:#fdf3e0;
+    --risk:#9a3412;
+    --risk-bg:#fbe9df;
+    --focus:#0f766e;          /* high-contrast focus ring */
+    --radius:16px;
+    --shadow:0 1px 2px rgba(60,20,35,.05),0 8px 24px rgba(60,20,35,.08);
+    font-synthesis:none;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:960px;margin:0 auto;padding:24px 18px 64px;}
+
+  /* Header (text-only university name; NO logo / branding anywhere) */
+  .masthead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;background:var(--surface);
+    border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin-bottom:18px;}
+  .uni{font-weight:800;letter-spacing:-.01em;color:var(--brand);font-size:15px;}
+  .course-chip{margin-left:auto;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--accent);
+    background:#e2f1ef;border:1px solid #c3e5e1;padding:5px 10px;border-radius:999px;text-transform:uppercase;}
+
+  .hero{background:linear-gradient(135deg,#9f1239 0%,#be123c 55%,#0f766e 155%);color:#fff;border-radius:var(--radius);
+    padding:26px 26px 24px;box-shadow:var(--shadow);margin-bottom:18px;}
+  .kicker{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:700;letter-spacing:.10em;
+    text-transform:uppercase;background:rgba(255,255,255,.18);padding:5px 11px;border-radius:999px;margin-bottom:12px;}
+  .hero h1{margin:.1em 0 .35em;font-size:clamp(23px,4.6vw,33px);line-height:1.12;letter-spacing:-.02em;}
+  .hero p{margin:0;max-width:66ch;color:#fdeef1;font-size:15px;}
+
+  /* Stepper */
+  .stepper{list-style:none;display:flex;gap:6px;margin:16px 0 0;padding:0;flex-wrap:wrap;}
+  .stepper li{flex:1 1 0;min-width:120px;display:flex;align-items:center;gap:8px;background:var(--surface);
+    border:1px solid var(--line);border-radius:11px;padding:8px 10px;font-size:11.5px;color:var(--ink-faint);}
+  .stepper .dot{width:23px;height:23px;flex:0 0 23px;border-radius:7px;background:var(--surface-2);color:var(--ink-faint);
+    display:grid;place-items:center;border:1px solid var(--line);font-size:11px;font-weight:700;}
+  .stepper li[aria-current="step"]{border-color:var(--brand);box-shadow:0 0 0 2px #f6dbe2 inset;}
+  .stepper li[aria-current="step"] .dot{background:var(--brand);color:#fff;border-color:var(--brand);}
+  .stepper li.done{color:var(--ink);}
+  .stepper li.done .dot{background:var(--correct-bg);color:var(--correct);border-color:#bfe6cf;}
+  .stepper .lab{font-weight:600;line-height:1.15;}
+
+  .statusbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0 0;}
+  .progress{flex:1 1 220px;}
+  .progress .meta{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--ink-faint);margin-bottom:6px;font-weight:600;flex-wrap:wrap;}
+  .bar{height:9px;background:#ecdbe1;border-radius:999px;overflow:hidden;}
+  .bar>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand-2),var(--accent));border-radius:999px;transition:width .3s ease;}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px 24px 26px;margin-top:18px;}
+  .eyebrow{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--brand);margin:0 0 6px;}
+  h2.q{font-size:clamp(18px,3vw,22px);margin:0 0 8px;letter-spacing:-.01em;line-height:1.25;}
+  .lead{color:var(--ink-soft);margin:0 0 16px;}
+
+  .scenario{background:var(--surface-2);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:14px 16px;margin:0 0 16px;}
+  .scenario h3{margin:0 0 6px;font-size:13px;letter-spacing:.03em;text-transform:uppercase;color:var(--ink-faint);}
+  .scenario p{margin:0 0 8px;color:var(--ink-soft);font-size:14.5px;}
+  .scenario p:last-child{margin-bottom:0;}
+  .prlist{margin:6px 0 0;padding-left:20px;color:var(--ink-soft);font-size:14px;}
+  .prlist li{margin-bottom:3px;}
+
+  /* Sequencing list */
+  .seq{list-style:none;margin:0;padding:0;display:grid;gap:10px;}
+  .seq li{display:flex;align-items:center;gap:12px;background:var(--surface);border:2px solid var(--line);border-radius:12px;
+    padding:12px 14px;cursor:grab;}
+  .seq li.drag{opacity:.5;}
+  .seq li.over{border-color:var(--brand);background:#fbeef1;}
+  .seq .rank{width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;}
+  .seq .slab{flex:1;font-weight:600;font-size:14.5px;color:var(--ink);}
+  .seq .movebtns{display:flex;gap:5px;}
+  .seq .movebtns button{appearance:none;border:1.5px solid var(--line);background:var(--surface-2);border-radius:8px;width:34px;height:34px;
+    cursor:pointer;color:var(--brand);font-size:15px;display:grid;place-items:center;}
+  .seq .movebtns button:hover{border-color:var(--brand);}
+  .seq .movebtns button:focus-visible{outline:3px solid var(--focus);outline-offset:2px;}
+  .seq .movebtns button[disabled]{opacity:.4;cursor:not-allowed;}
+
+  /* Assignment table */
+  .assign{display:grid;gap:12px;}
+  .acard{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px 16px;}
+  .acard h4{margin:0 0 10px;font-size:15px;color:var(--ink);}
+  .selrow{display:flex;gap:16px;flex-wrap:wrap;}
+  .selrow label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.03em;}
+  .selrow select{font:inherit;font-size:14px;font-weight:600;color:var(--ink);padding:9px 11px;border:2px solid var(--line);border-radius:10px;background:#fff;min-width:170px;}
+  .selrow select:focus-visible{outline:3px solid var(--focus);outline-offset:2px;}
+
+  /* Allocation */
+  .alloc{display:grid;gap:10px;}
+  .arow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;}
+  .arow .alabel{flex:1 1 200px;font-size:14.5px;font-weight:600;color:var(--ink);}
+  .arow .anum{display:flex;align-items:center;gap:6px;}
+  .arow .anum button{appearance:none;width:34px;height:34px;border:1.5px solid var(--line);background:var(--surface-2);border-radius:8px;color:var(--brand);font-size:18px;font-weight:700;cursor:pointer;}
+  .arow .anum button:hover{border-color:var(--brand);}
+  .arow .anum button:focus-visible{outline:3px solid var(--focus);outline-offset:2px;}
+  .arow .anum input{width:64px;text-align:center;font:inherit;font-weight:700;font-size:15px;padding:8px;border:2px solid var(--line);border-radius:8px;}
+  .arow .anum input:focus-visible{outline:3px solid var(--focus);outline-offset:2px;}
+  .alloc-total{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;
+    font-weight:800;font-size:15px;padding:10px 14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);}
+  .alloc-total .amt{color:var(--brand);}
+  .alloc-total.good{background:var(--correct-bg);border-color:#bfe6cf;}
+  .alloc-total.good .amt{color:var(--correct);}
+
+  fieldset{border:0;margin:0;padding:0;}
+  legend{padding:0;font-weight:700;font-size:15px;color:var(--ink);margin-bottom:8px;}
+  .qcard{border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:14px 16px;margin-bottom:14px;}
+  .qcard .qtext{font-weight:700;font-size:14.5px;color:var(--ink);margin:0 0 10px;}
+  .options{display:grid;gap:10px;}
+  .opt{position:relative;display:flex;align-items:flex-start;gap:12px;border:2px solid var(--line);border-radius:11px;background:var(--surface);padding:12px 14px;cursor:pointer;transition:.15s;}
+  .opt:hover{border-color:#e0a5b6;background:#fdf7f9;}
+  .opt input{position:absolute;opacity:0;width:0;height:0;}
+  .opt .box{width:20px;height:20px;flex:0 0 20px;margin-top:1px;border:2px solid #d9bcc6;border-radius:50%;display:grid;place-items:center;color:#fff;background:#fff;}
+  .opt .box svg{width:13px;height:13px;opacity:0;}
+  .opt .otxt{font-size:14px;font-weight:600;color:var(--ink);}
+  .opt:focus-within{outline:3px solid var(--focus);outline-offset:2px;}
+  .opt.sel{border-color:var(--brand);background:#fbeef1;}
+  .opt.sel .box{background:var(--brand);border-color:var(--brand);}
+  .opt.sel .box svg{opacity:1;}
+
+  .subq{margin-top:10px;}
+  .subq .sqlab{font-size:12.5px;font-weight:700;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.03em;margin:0 0 6px;}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;}
+  .chip{position:relative;}
+  .chip input{position:absolute;opacity:0;width:0;height:0;}
+  .chip label{display:inline-block;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:999px;border:2px solid var(--line);background:#fff;color:var(--ink-soft);cursor:pointer;}
+  .chip label:hover{border-color:#e0a5b6;}
+  .chip input:focus-visible + label{outline:3px solid var(--focus);outline-offset:2px;}
+  .chip input:checked + label{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+  /* Dashboard (stage 6) */
+  .dash{display:grid;gap:12px;}
+  .dcard{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px 16px;}
+  .dcard .darea{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);margin:0 0 4px;}
+  .dcard .dstat{font-size:14.5px;font-weight:600;color:var(--ink);margin:0 0 10px;}
+
+  /* Feedback */
+  .feedback{margin-top:16px;border-radius:12px;padding:14px 16px;border:1px solid var(--line);display:none;background:var(--surface-2);}
+  .feedback.on{display:block;}
+  .feedback .fhead{display:flex;align-items:center;gap:9px;font-weight:800;font-size:14px;margin-bottom:6px;}
+  .feedback .fhead .tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;}
+  .feedback.f-ok{background:var(--correct-bg);border-color:#bfe6cf;}
+  .feedback.f-ok .tag{background:#cdeedb;color:var(--correct);}
+  .feedback.f-part{background:var(--note-bg);border-color:#f0dcae;}
+  .feedback.f-part .tag{background:#f6e7c2;color:var(--note);}
+  .feedback.f-no{background:var(--wrong-bg);border-color:#e2d3d9;}
+  .feedback.f-no .tag{background:#e6dae0;color:var(--wrong);}
+  .feedback ul{margin:0;padding-left:18px;}
+  .feedback li{color:var(--ink-soft);font-size:14px;margin-bottom:5px;}
+  .feedback li.pos::marker{content:"\2713  ";}
+  .feedback li.neg::marker{content:"\2192  ";}
+
+  .actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  .selnote{font-size:13px;color:var(--ink-faint);font-weight:600;}
+  .navbtns{display:flex;gap:10px;margin-left:auto;}
+  .btn{appearance:none;border:0;cursor:pointer;font:inherit;font-weight:700;padding:13px 22px;border-radius:11px;background:var(--brand);color:#fff;transition:.15s;font-size:15px;}
+  .btn:hover{background:#851030;}
+  .btn:active{transform:translateY(1px);}
+  .btn:focus-visible{outline:3px solid var(--focus);outline-offset:3px;}
+  .btn[disabled]{background:#dcc4cc;cursor:not-allowed;color:#f7eff1;}
+  .btn.ghost{background:var(--surface);color:var(--brand);border:2px solid var(--brand);}
+  .btn.ghost:hover{background:#fbeef1;}
+  .btn.ghost[disabled]{color:#cbb6bd;border-color:#e6d3d9;background:var(--surface);}
+  .hidden{display:none !important;}
+
+  /* Results */
+  .score-ring{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:16px;}
+  .ring{--p:0;width:118px;height:118px;border-radius:50%;flex:0 0 118px;display:grid;place-items:center;background:conic-gradient(var(--accent) calc(var(--p)*1%),#ecdbe1 0);}
+  .ring .inner{width:92px;height:92px;border-radius:50%;background:var(--surface);display:grid;place-items:center;text-align:center;}
+  .ring .num{font-size:26px;font-weight:800;color:var(--ink);line-height:1;}
+  .ring .den{font-size:11px;color:var(--ink-faint);}
+  .score-msg h2{margin:0 0 4px;font-size:22px;}
+  .score-msg p{margin:0;color:var(--ink-soft);}
+  .breakdown{display:grid;gap:10px;margin:8px 0 20px;}
+  .brow{display:flex;align-items:center;gap:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 15px;}
+  .brow .bname{font-weight:700;font-size:14px;color:var(--ink);flex:1;}
+  .brow .bnum{font-weight:800;font-size:14px;color:var(--brand);}
+  .brow .btrack{flex:0 0 100px;height:8px;background:#ecdbe1;border-radius:999px;overflow:hidden;}
+  .brow .btrack span{display:block;height:100%;background:var(--brand-2);border-radius:999px;}
+  @media(max-width:520px){.brow .btrack{display:none;}}
+  .cols{display:grid;gap:12px;grid-template-columns:1fr 1fr;margin:6px 0 18px;}
+  @media(max-width:620px){.cols{grid-template-columns:1fr;}}
+  .colcard{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;}
+  .colcard h4{margin:0 0 8px;font-size:14px;color:var(--brand);}
+  .colcard ul{margin:0;padding-left:18px;}
+  .colcard li{font-size:13.5px;color:var(--ink-soft);margin-bottom:5px;}
+  .closing{background:var(--brand);color:#fff;border-radius:var(--radius);padding:20px 22px;margin-top:4px;}
+  .closing p{margin:0;color:#fdeef1;font-size:14.5px;}
+  footer.note{margin-top:22px;text-align:center;font-size:12px;color:var(--ink-faint);}
+  .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <span class="uni">Nexford University</span>
+    <span class="course-chip">BUS4250 · Practice Activity</span>
+  </header>
+
+  <section class="hero" aria-labelledby="mainTitle">
+    <span class="kicker">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h8m0 0-3-3m3 3-3 3M14 5v14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="12" r="2" stroke="currentColor" stroke-width="1.8"/></svg>
+      Strategy Implementation
+    </span>
+    <h1 id="mainTitle">Strategy Implementation Simulator</h1>
+    <p>Redwood Trail Outfitters has already chosen its digital-first strategy. As part of the implementation team, turn that direction into coordinated action — sequencing work, assigning ownership, allocating resources, preparing employees, and managing execution problems.</p>
+  </section>
+
+  <!-- INTRO -->
+  <section class="panel" id="intro" aria-labelledby="introHead">
+    <p class="eyebrow">The Company &amp; Strategy</p>
+    <h2 class="q" id="introHead">Redwood Trail Outfitters — Digital-First Growth</h2>
+    <div class="scenario">
+      <p>Redwood Trail Outfitters is a mid-sized outdoor clothing and equipment company in Denver, Colorado, with stores across several western states and an online channel. Its <strong>digital-first strategy is already final</strong> — your job is to implement it, not to reconsider it.</p>
+      <p>The strategy has four major priorities:</p>
+      <ul class="prlist">
+        <li>Upgrade the e-commerce platform.</li>
+        <li>Integrate online and physical-store inventory.</li>
+        <li>Train store employees to support digital services, including online order pickup.</li>
+        <li>Use customer data to improve digital marketing and product recommendations.</li>
+      </ul>
+      <p style="margin-top:8px;">Redwood has a trusted brand, experienced employees, reliable suppliers, and moderate finances — but an outdated platform, limited digital capability, disconnected inventory, and employees with varying tech confidence. It cannot do everything at once.</p>
+    </div>
+    <p class="lead">You'll complete six stages and earn up to 100 points. You can go back to earlier stages without losing your answers, and revise before moving on.</p>
+    <div class="actions"><span></span><div class="navbtns"><button class="btn" id="startBtn" type="button">Start the activity</button></div></div>
+  </section>
+
+  <!-- ACTIVITY HOST -->
+  <section class="panel hidden" id="stageHost" aria-labelledby="qHead">
+    <ol class="stepper" id="stepper" aria-label="Six implementation stages">
+      <li data-s="1"><span class="dot" aria-hidden="true">1</span><span class="lab">Sequence</span></li>
+      <li data-s="2"><span class="dot" aria-hidden="true">2</span><span class="lab">Ownership</span></li>
+      <li data-s="3"><span class="dot" aria-hidden="true">3</span><span class="lab">Resources</span></li>
+      <li data-s="4"><span class="dot" aria-hidden="true">4</span><span class="lab">Employees</span></li>
+      <li data-s="5"><span class="dot" aria-hidden="true">5</span><span class="lab">Problems</span></li>
+      <li data-s="6"><span class="dot" aria-hidden="true">6</span><span class="lab">Readiness</span></li>
+    </ol>
+
+    <div class="statusbar">
+      <div class="progress">
+        <div class="meta"><span id="stageLabel">Stage 1 of 6</span><span id="stageName">Sequence the Priorities</span></div>
+        <div class="bar" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0"><span id="progFill" style="width:0%"></span></div>
+      </div>
+    </div>
+
+    <div id="stageBody" style="margin-top:16px;"></div>
+
+    <div class="feedback" id="feedback" role="status" aria-live="polite">
+      <div class="fhead"><span class="tag" id="fbTag"></span><span id="fbTitle"></span></div>
+      <ul id="fbList"></ul>
+    </div>
+
+    <div class="actions">
+      <span class="selnote" id="selNote" aria-live="polite"></span>
+      <div class="navbtns">
+        <button class="btn ghost" id="backBtn" type="button">Back</button>
+        <button class="btn" id="nextBtn" type="button" disabled>Continue</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="panel hidden" id="results" aria-labelledby="resultsHead" tabindex="-1">
+    <p class="eyebrow">Results</p>
+    <h2 class="q" id="resultsHead">Your Implementation Summary</h2>
+    <div class="score-ring">
+      <div class="ring" id="ring"><div class="inner"><div class="num" id="scoreNum">0</div><div class="den">of 100</div></div></div>
+      <div class="score-msg"><h2 id="scoreHeadline">Nice work</h2><p id="scoreSub"></p></div>
+    </div>
+
+    <p class="eyebrow" style="color:var(--ink-faint);">Score by stage</p>
+    <div class="breakdown" id="breakdown"></div>
+
+    <div class="cols">
+      <div class="colcard"><h4>Strengths demonstrated</h4><ul id="strengths"></ul></div>
+      <div class="colcard"><h4>Areas needing improvement</h4><ul id="improve"></ul></div>
+    </div>
+
+    <div class="closing">
+      <p>Strong implementation means: prioritize initiatives, assign ownership, allocate resources, align processes, prepare employees, coordinate departments, monitor milestones, and address execution barriers while keeping the strategic direction. Problems in execution are signals to adjust the work — not reasons to replace a sound strategy.</p>
+    </div>
+
+    <div class="actions"><span></span><div class="navbtns"><button class="btn ghost" id="restartBtn" type="button">Restart activity</button></div></div>
+  </section>
+
+  <footer class="note">Nexford University · BUS4250 Strategy &amp; Organizational Planning · Practice Activity</footer>
+</div>
+
+<script>
+"use strict";
+(function(){
+  /* ---------- helpers ---------- */
+  var $=function(id){return document.getElementById(id);};
+  var el=function(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+  var ICON_CHECK='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICON_X='<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
+
+  var STAGE_META=[
+    {name:"Sequence the Priorities", max:15},
+    {name:"Assign Cross-Functional Ownership", max:15},
+    {name:"Allocate Limited Resources", max:20},
+    {name:"Prepare Employees for Change", max:15},
+    {name:"Respond to Implementation Problems", max:20},
+    {name:"Implementation Readiness Review", max:15}
+  ];
+  var TOTAL=6;
+
+  /* ============================================================
+     STATE (persists so learners can go back without losing work)
+     ============================================================ */
+  var stage=0; // 0..5
+
+  // Stage 1 — current order of priority ids
+  var PRIORITIES=[
+    {id:"platform", label:"Upgrade the e-commerce platform"},
+    {id:"inventory", label:"Integrate online and store inventory"},
+    {id:"training", label:"Train store employees to support digital services"},
+    {id:"marketing", label:"Launch data-informed digital marketing & recommendations"}
+  ];
+  var s1order=["marketing","training","platform","inventory"]; // scrambled start — learners must reorder
+
+  // Stage 2 — assignments
+  var DEPTS=["Information Technology","Operations","Marketing","Human Resources","Finance"];
+  var INITIATIVES=[
+    {id:"platform", name:"E-commerce Platform Upgrade", lead:["Information Technology"], support:["Operations","Marketing"]},
+    {id:"inventory", name:"Inventory Integration", lead:["Operations","Information Technology"], support:["Operations","Information Technology"]},
+    {id:"training", name:"Employee Training", lead:["Human Resources"], support:["Operations","Information Technology"]},
+    {id:"marketing", name:"Digital Marketing & Recommendations", lead:["Marketing"], support:["Information Technology"]}
+  ];
+  var s2={}; // id -> {lead, support}
+
+  // Stage 3 — allocation
+  var CATS=[
+    {id:"platform", label:"E-commerce platform"},
+    {id:"inventory", label:"Inventory integration"},
+    {id:"training", label:"Employee training & support"},
+    {id:"marketing", label:"Digital marketing preparation"},
+    {id:"comm", label:"Communication & coordination"},
+    {id:"contingency", label:"Contingency reserve"}
+  ];
+  var s3={platform:0,inventory:0,training:0,marketing:0,comm:0,contingency:0}; // learners must distribute all 100
+
+  // Stage 4 — concerns
+  var CONCERNS=[
+    {q:"Store managers believe the digital strategy will reduce the importance of physical stores.",
+     opts:[
+      "Explain that stores stay central to the connected experience — for example, online order pickup happens in stores.",
+      "Tell managers to accept the change and move on.",
+      "Reduce store staffing to signal that the company is going digital.",
+      "Delay all communication until after the launch."],
+     correct:0,
+     fb:["Right focus. Showing how stores remain part of the connected customer experience (like in-store online pickup) addresses the fear directly and keeps managers engaged.",
+      "This dismisses a real concern and weakens engagement — managers need to understand how their role fits the strategy.",
+      "Cutting staff confirms the fear and damages morale; it does not communicate the connected-store role.",
+      "Silence increases anxiety and rumor. Communicating early is part of preparing employees for change."]},
+    {q:"Some employees lack confidence using the new systems.",
+     opts:[
+      "Provide role-specific training before launch and extra support where adoption is weak.",
+      "Assume employees will figure it out on their own.",
+      "Buy more technology to fix the problem.",
+      "Launch first and deal with confidence issues later."],
+     correct:0,
+     fb:["Strong. Role-specific training plus follow-up support builds confidence and improves adoption of the new processes.",
+      "Leaving people to self-learn weakens adoption; training and support are what build capability.",
+      "More technology does not build confidence — the gap is skills and support, not tools.",
+      "Launching before people are ready risks poor adoption and errors; training should come before customer-facing launch."]},
+    {q:"Employees do not understand who will handle online order pickup.",
+     opts:[
+      "Clarify responsibilities and the workflow for online order pickup.",
+      "Let each store work it out informally.",
+      "Postpone online order pickup indefinitely.",
+      "Add more software to manage pickups."],
+     correct:0,
+     fb:["Right. Clear responsibilities and workflows remove confusion and let the new service run smoothly across stores.",
+      "Informal, store-by-store approaches create inconsistency and gaps — ownership should be clear.",
+      "Postponing avoids the problem instead of solving the role clarity needed for the strategy.",
+      "The issue is unclear roles, not missing software; clarifying responsibilities is what's needed."]},
+    {q:"Department leaders are sharing different messages about implementation priorities.",
+     opts:[
+      "Give managers a consistent communication plan so everyone shares the same message.",
+      "Let each department communicate its own version of the strategy.",
+      "Stop all communication until the launch.",
+      "Only address it if customers complain."],
+     correct:0,
+     fb:["Strong. A consistent communication plan aligns departments and prevents conflicting messages that confuse employees.",
+      "Different versions create conflicting priorities and confusion — coordination requires one shared message.",
+      "Halting communication makes alignment worse; the fix is consistent, not less, communication.",
+      "Waiting for complaints lets misalignment spread; leaders should align messaging proactively."]}
+  ];
+  var s4={}; // index -> option index
+
+  // Stage 5 — problems (best response + implementation area)
+  var AREAS=["Leadership support","Employee engagement","Cross-functional coordination","Resource availability","Implementation progress"];
+  var PROBLEMS=[
+    {title:"Problem 1 · Integration Delay",
+     text:"Inventory integration is running six weeks late because older store systems need extra technical work.",
+     opts:[
+      "Adjust the schedule, use part of the contingency reserve, add technical support, and delay only the customer-facing features that depend on accurate inventory.",
+      "Launch the customer-facing inventory features on the original date anyway.",
+      "Wait and hope the delay resolves itself."],
+     correctResp:0, correctArea:4,
+     fbResp:["Strong. This manages the execution problem — adjusting milestones, using reserve resources, and delaying only dependent features — without changing the strategy.",
+      "Launching features that rely on inaccurate inventory would harm the customer experience.",
+      "Ignoring a known delay is exactly the 'identified too late' failure mode; delays need timely action."],
+     fbArea:"This is about monitoring milestones and making timely adjustments, so it falls under Implementation progress."},
+    {title:"Problem 2 · Low Employee Adoption",
+     text:"The new platform works, but some employees keep using older manual processes.",
+     opts:[
+      "Combine targeted training, manager support, clearer process expectations, and follow-up assistance.",
+      "Remove the old manual processes immediately with no extra support.",
+      "Assume adoption will improve on its own over time."],
+     correctResp:0, correctArea:1,
+     fbResp:["Strong. Training, manager support, clear expectations, and follow-up together drive adoption of the new way of working.",
+      "Forcing the change with no support usually increases errors and resistance.",
+      "Hoping adoption improves ignores a problem that training and support can actually fix."],
+     fbArea:"Because it centers on helping people adopt new processes, this is Employee engagement."},
+    {title:"Problem 3 · Conflicting Department Priorities",
+     text:"Marketing wants to launch a large campaign, but Operations reports inventory accuracy is not yet reliable.",
+     opts:[
+      "Prioritize operational readiness, improve coordination between Marketing and Operations, and delay the full campaign until inventory can support the customer experience.",
+      "Launch the full campaign now because marketing is ready.",
+      "Let Marketing and Operations each proceed on their own timelines."],
+     correctResp:0, correctArea:2,
+     fbResp:["Strong. Aligning the two departments and delaying the campaign until operations can deliver protects the customer experience.",
+      "A big campaign before inventory is reliable would drive demand the operation cannot fulfill.",
+      "Letting each go its own way is the conflicting-priorities problem, not the solution."],
+     fbArea:"Aligning departments toward shared priorities makes this Cross-functional coordination."}
+  ];
+  var s5={}; // index -> {resp, area}
+
+  // Stage 6 — readiness dashboard
+  var CLASSES=["Ready","Needs Attention","High Risk"];
+  var DASH=[
+    {area:"Leadership support", stat:"Senior leaders attend weekly implementation meetings and resolve major barriers.", correct:0,
+     fb:"Active, visible leadership that removes barriers is a sign of readiness."},
+    {area:"Employee engagement", stat:"Several store teams have not completed training.", correct:1,
+     fb:"Incomplete training is a gap that needs attention before customer-facing launch."},
+    {area:"Cross-functional coordination", stat:"IT and Operations use a shared implementation schedule.", correct:0,
+     fb:"A shared schedule shows departments coordinating toward the same priorities — a sign of readiness."},
+    {area:"Resource availability", stat:"The project has no remaining contingency resources.", correct:1,
+     fb:"No reserve leaves little room to absorb delays; this needs attention."},
+    {area:"Implementation progress", stat:"Two major milestones are delayed, but no corrective action has been assigned.", correct:2,
+     fb:"Delays with no assigned corrective action is a high-risk signal — problems found with no response."}
+  ];
+  var s6={}; // index -> class index
+
+  /* ============================================================
+     SCORING FUNCTIONS (computed live for feedback + at results)
+     Each returns {pts, notes:[{ok:bool,text}], max}
+     ============================================================ */
+  function idx(id){ return s1order.indexOf(id); }
+  function computeS1(){
+    var notes=[], pts=0;
+    var pPlat=idx("platform"), pInv=idx("inventory"), pTrain=idx("training"), pMkt=idx("marketing");
+    // Rule: marketing last
+    if(pMkt===3){ pts+=6; notes.push({ok:true,text:"Marketing/recommendations is placed last — correct, because it depends on ready systems and clean data."}); }
+    else notes.push({ok:false,text:"Advanced marketing and recommendations should come last; they need the platform, inventory, and data ready first."});
+    // Rule: platform before inventory
+    if(pPlat<pInv){ pts+=4; notes.push({ok:true,text:"Platform is prepared before inventory integration — inventory work builds on the upgraded platform."}); }
+    else notes.push({ok:false,text:"Prepare or upgrade the e-commerce platform before integrating inventory, since integration depends on it."});
+    // Rule: training before marketing
+    if(pTrain<pMkt){ pts+=3; notes.push({ok:true,text:"Employees are trained before the customer-facing marketing launch — good, staff must be ready first."}); }
+    else notes.push({ok:false,text:"Train employees before the customer-facing launch; training preparation can even begin while technology work is underway."});
+    // Rule: platform before marketing
+    if(pPlat<pMkt){ pts+=2; notes.push({ok:true,text:"Platform work comes before the marketing launch — the supporting system is ready first."}); }
+    else notes.push({ok:false,text:"The platform must be ready before launching marketing that drives customers to it."});
+    return {pts:pts, max:15, notes:notes};
+  }
+
+  function computeS2(){
+    var notes=[], correct=0, total=8;
+    INITIATIVES.forEach(function(it){
+      var a=s2[it.id]||{};
+      var leadOK = a.lead && it.lead.indexOf(a.lead)!==-1;
+      var supportOK=false;
+      if(a.support && a.support!==a.lead){
+        if(it.id==="inventory"){
+          // support must be the OTHER of Operations / IT relative to the lead
+          var pairOK = (a.lead==="Operations" && a.support==="Information Technology") || (a.lead==="Information Technology" && a.support==="Operations");
+          supportOK = pairOK;
+        } else {
+          supportOK = it.support.indexOf(a.support)!==-1;
+        }
+      }
+      if(leadOK) correct++;
+      if(supportOK) correct++;
+      if(leadOK && supportOK){
+        notes.push({ok:true,text:it.name+": clear ownership — "+a.lead+" leads with "+a.support+" supporting."});
+      } else {
+        var msg=it.name+": ";
+        if(!leadOK) msg+="the natural lead is "+it.lead.join(" or ")+". ";
+        if(!supportOK) msg+="a suitable supporting department is "+ (it.id==="inventory"?"the other of Operations / Information Technology":it.support.join(" or ")) +". ";
+        msg+="No major initiative is completed by one department alone, and Finance supports budget decisions across initiatives rather than leading technical or customer-facing work.";
+        notes.push({ok:false,text:msg});
+      }
+    });
+    return {pts:Math.round(correct/total*15), max:15, notes:notes};
+  }
+
+  function allocTotal(){ var t=0; CATS.forEach(function(c){ t+=(s3[c.id]||0); }); return t; }
+  function computeS3(){
+    var notes=[], pts=0;
+    var a=s3;
+    var largest=Math.max(a.platform,a.inventory,a.training,a.marketing,a.comm,a.contingency);
+    // 1 platform substantial
+    if(a.platform>=20){ pts+=4; notes.push({ok:true,text:"Strong investment in the e-commerce platform — a core technology this strategy depends on."}); }
+    else notes.push({ok:false,text:"Core technology (the e-commerce platform) should receive substantial resources; consider increasing it."});
+    // 2 inventory substantial
+    if(a.inventory>=15){ pts+=4; notes.push({ok:true,text:"Inventory integration is well resourced — essential for connecting online and store channels."}); }
+    else notes.push({ok:false,text:"Inventory integration is a core initiative and needs meaningful resources."});
+    // 3 training meaningful
+    if(a.training>=10){ pts+=3; notes.push({ok:true,text:"Employee training is meaningfully funded, which supports adoption."}); }
+    else notes.push({ok:false,text:"Too little for employee training may weaken adoption of the new systems."});
+    // 4 comm not ignored
+    if(a.comm>=5){ pts+=3; notes.push({ok:true,text:"Communication and coordination are funded — this prevents employee confusion."}); }
+    else notes.push({ok:false,text:"Strong technology investment without communication can produce employee confusion; give it some resources."});
+    // 5 marketing not the single largest
+    if(a.marketing<largest || (a.marketing===largest && (a.platform===largest||a.inventory===largest))){
+      // marketing is acceptable if it is not strictly the sole biggest bucket
+    }
+    if(a.marketing < largest){ pts+=3; notes.push({ok:true,text:"Marketing preparation is not the biggest allocation — sensible before systems and data are ready."}); }
+    else notes.push({ok:false,text:"Excessive early marketing spending can create demand before operations are ready; it should not be the largest allocation yet."});
+    // 6 contingency small but present
+    if(a.contingency>=1 && a.contingency<=15){ pts+=2; notes.push({ok:true,text:"A small contingency reserve is set aside — useful because integration delays may occur."}); }
+    else if(a.contingency===0) notes.push({ok:false,text:"No contingency reserve may reduce the ability to respond to integration delays."});
+    else notes.push({ok:false,text:"The contingency reserve looks large; a small reserve is usually enough, so those points may serve core work better."});
+    // 7 no essential zero
+    var zero = CATS.some(function(c){ return (a[c.id]||0)===0; });
+    if(!zero){ pts+=1; notes.push({ok:true,text:"Every essential category received some resources — nothing critical was left at zero."}); }
+    else notes.push({ok:false,text:"No essential category should receive zero; each area needs at least some support."});
+    return {pts:pts, max:20, notes:notes};
+  }
+
+  function computeS4(){
+    var notes=[], correct=0;
+    CONCERNS.forEach(function(c,i){
+      var chosen=s4[i];
+      var ok=(chosen===c.correct);
+      if(ok) correct++;
+      if(chosen==null){ notes.push({ok:false,text:"Concern "+(i+1)+": not answered yet."}); }
+      else notes.push({ok:ok, text:"Concern "+(i+1)+": "+c.fb[chosen]});
+    });
+    return {pts:Math.round(correct/CONCERNS.length*15), max:15, notes:notes};
+  }
+
+  function computeS5(){
+    var notes=[], units=0, total=6;
+    PROBLEMS.forEach(function(p,i){
+      var a=s5[i]||{};
+      var rOK=(a.resp===p.correctResp), aOK=(a.area===p.correctArea);
+      if(rOK) units++; if(aOK) units++;
+      var line=p.title.replace(/·/,"—")+": ";
+      if(a.resp==null||a.area==null){ line+="not fully answered yet."; notes.push({ok:false,text:line}); return; }
+      line += (rOK? p.fbResp[a.resp] : p.fbResp[a.resp]);
+      var areaLine = aOK ? (" "+p.fbArea) : (" The implementation area here is "+AREAS[p.correctArea]+". "+p.fbArea);
+      notes.push({ok:(rOK&&aOK), text:line+areaLine});
+    });
+    return {pts:Math.round(units/total*20), max:20, notes:notes};
+  }
+
+  function computeS6(){
+    var notes=[], correct=0;
+    DASH.forEach(function(d,i){
+      var chosen=s6[i];
+      var ok=(chosen===d.correct);
+      if(ok) correct++;
+      if(chosen==null){ notes.push({ok:false,text:d.area+": not classified yet."}); }
+      else notes.push({ok:ok, text:d.area+" — "+(ok?"":"best classified as "+CLASSES[d.correct]+". ")+d.fb});
+    });
+    return {pts:correct*3, max:15, notes:notes};
+  }
+
+  var COMPUTE=[computeS1,computeS2,computeS3,computeS4,computeS5,computeS6];
+
+  /* ---------- completion checks (gate the Continue button) ---------- */
+  function complete(st){
+    if(st===0) return true; // an order always exists
+    if(st===1) return INITIATIVES.every(function(it){ var a=s2[it.id]; return a&&a.lead&&a.support&&a.lead!==a.support; });
+    if(st===2) return allocTotal()===100;
+    if(st===3) return CONCERNS.every(function(c,i){ return s4[i]!=null; });
+    if(st===4) return PROBLEMS.every(function(p,i){ var a=s5[i]; return a&&a.resp!=null&&a.area!=null; });
+    if(st===5) return DASH.every(function(d,i){ return s6[i]!=null; });
+    return false;
+  }
+
+  /* ============================================================
+     RENDER
+     ============================================================ */
+  function setStepper(){
+    $("stepper").querySelectorAll("li").forEach(function(li){
+      var n=parseInt(li.getAttribute("data-s"),10);
+      li.classList.toggle("done", n<stage+1);
+      if(n===stage+1) li.setAttribute("aria-current","step"); else li.removeAttribute("aria-current");
+    });
+  }
+  function renderStage(){
+    var meta=STAGE_META[stage];
+    $("stageLabel").textContent="Stage "+(stage+1)+" of "+TOTAL;
+    $("stageName").textContent=meta.name;
+    $("progFill").style.width=(stage/TOTAL*100)+"%";
+    document.querySelector("#stageHost .bar").setAttribute("aria-valuenow",String(stage));
+    setStepper();
+    $("feedback").className="feedback";
+    var host=$("stageBody"); host.innerHTML="";
+    $("backBtn").disabled=(stage===0);
+    $("nextBtn").textContent=(stage===TOTAL-1)?"See results":"Continue";
+
+    if(stage===0) renderS1(host);
+    else if(stage===1) renderS2(host);
+    else if(stage===2) renderS3(host);
+    else if(stage===3) renderS4(host);
+    else if(stage===4) renderS5(host);
+    else renderS6(host);
+
+    refresh();
+    var h=host.querySelector("h2.q"); if(h){ h.setAttribute("tabindex","-1"); h.focus(); }
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+
+  // update feedback + Continue button for current stage
+  function refresh(){
+    var done=complete(stage);
+    $("nextBtn").disabled=!done;
+    // live feedback (only once there is something meaningful to say)
+    var r=COMPUTE[stage]();
+    // allocation stage (index 2) only shows feedback once all 100 points are distributed
+    var hasAnswers = (stage!==2) && Object.keys(currentAnswers()).length>0;
+    var showNow = (stage===0) || done || hasAnswers;
+    if(showNow){
+      var kind = r.pts>=r.max*0.85 ? "ok" : (r.pts>=r.max*0.5 ? "part":"no");
+      var fb=$("feedback"); fb.className="feedback on "+("f-"+kind);
+      $("fbTag").innerHTML = (kind==="ok"?ICON_CHECK+"On track":(kind==="part"?ICON_CHECK+"Getting there":ICON_X+"Review"));
+      $("fbTitle").textContent = done ? ("Current score for this stage: "+r.pts+" / "+r.max) : ("Complete the stage to lock in points ("+r.pts+" / "+r.max+" so far)");
+      var ul=$("fbList"); ul.innerHTML="";
+      r.notes.forEach(function(n){ var li=el("li",n.ok?"pos":"neg",n.text); ul.appendChild(li); });
+    } else {
+      $("feedback").className="feedback";
+    }
+  }
+  function currentAnswers(){
+    if(stage===1) return s2; if(stage===2) return s3; if(stage===3) return s4; if(stage===4) return s5; if(stage===5) return s6; return {};
+  }
+
+  /* ---------------- STAGE 1: sequencing ---------------- */
+  function renderS1(host){
+    host.appendChild(el("p","eyebrow","Set Implementation Priorities"));
+    host.appendChild(el("h2","q","Put the four priorities in a workable order"));
+    host.appendChild(el("p","lead","Drag the cards to reorder them, or use the up/down buttons. Order them by their practical dependencies — what has to be ready before the next step."));
+    var ul=el("ul","seq"); ul.id="seqList";
+    host.appendChild(ul);
+    drawSeq();
+  }
+  function drawSeq(){
+    var ul=$("seqList"); if(!ul) return; ul.innerHTML="";
+    s1order.forEach(function(id,i){
+      var p=PRIORITIES.filter(function(x){return x.id===id;})[0];
+      var li=el("li"); li.setAttribute("draggable","true"); li.setAttribute("data-id",id); li.setAttribute("tabindex","0");
+      li.setAttribute("aria-label",(i+1)+". "+p.label);
+      li.appendChild(el("span","rank",String(i+1)));
+      li.appendChild(el("span","slab",p.label));
+      var mv=el("span","movebtns");
+      var up=el("button",null,"&#9650;"); up.type="button"; up.setAttribute("aria-label","Move “"+p.label+"” up"); up.disabled=(i===0);
+      up.addEventListener("click",function(){ moveItem(i,-1); });
+      var dn=el("button",null,"&#9660;"); dn.type="button"; dn.setAttribute("aria-label","Move “"+p.label+"” down"); dn.disabled=(i===s1order.length-1);
+      dn.addEventListener("click",function(){ moveItem(i,1); });
+      mv.appendChild(up); mv.appendChild(dn); li.appendChild(mv);
+      // drag events
+      li.addEventListener("dragstart",function(e){ dragFrom=i; li.classList.add("drag"); e.dataTransfer.effectAllowed="move"; try{e.dataTransfer.setData("text/plain",String(i));}catch(err){} });
+      li.addEventListener("dragend",function(){ li.classList.remove("drag"); });
+      li.addEventListener("dragover",function(e){ e.preventDefault(); li.classList.add("over"); });
+      li.addEventListener("dragleave",function(){ li.classList.remove("over"); });
+      li.addEventListener("drop",function(e){ e.preventDefault(); li.classList.remove("over"); dropOn(i); });
+      ul.appendChild(li);
+    });
+  }
+  var dragFrom=null;
+  function moveItem(i,dir){
+    var j=i+dir; if(j<0||j>=s1order.length) return;
+    var t=s1order[i]; s1order[i]=s1order[j]; s1order[j]=t;
+    drawSeq(); refresh();
+    // keep focus on the moved item's matching button for keyboard users
+    var items=$("seqList").children;
+    if(items[j]){ var btns=items[j].querySelectorAll(".movebtns button"); (dir<0?btns[0]:btns[1]).focus(); }
+  }
+  function dropOn(target){
+    if(dragFrom==null||dragFrom===target) return;
+    var moved=s1order.splice(dragFrom,1)[0];
+    s1order.splice(target,0,moved);
+    dragFrom=null; drawSeq(); refresh();
+  }
+
+  /* ---------------- STAGE 2: ownership ---------------- */
+  function renderS2(host){
+    host.appendChild(el("p","eyebrow","Assign Responsibilities"));
+    host.appendChild(el("h2","q","Give each initiative a lead and a supporting department"));
+    host.appendChild(el("p","lead","Ownership should be clear — but no major initiative is finished by one department alone. Finance supports budget decisions across initiatives rather than leading technical or customer-facing work."));
+    var box=el("div","assign");
+    INITIATIVES.forEach(function(it){
+      if(!s2[it.id]) s2[it.id]={lead:"",support:""};
+      var card=el("div","acard");
+      card.appendChild(el("h4",null,it.name));
+      var row=el("div","selrow");
+      row.appendChild(makeSelect("Lead department", it.id, "lead"));
+      row.appendChild(makeSelect("Supporting department", it.id, "support"));
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+    host.appendChild(box);
+  }
+  function makeSelect(labelText, initId, role){
+    var lab=el("label",null,labelText);
+    var sel=el("select");
+    sel.setAttribute("aria-label",labelText+" for "+INITIATIVES.filter(function(x){return x.id===initId;})[0].name);
+    sel.appendChild(el("option",null,"— choose —"));
+    DEPTS.forEach(function(d){ var o=el("option",null,d); o.value=d; sel.appendChild(o); });
+    sel.value=s2[initId][role]||"";
+    sel.addEventListener("change",function(){ s2[initId][role]=sel.value; refresh(); });
+    lab.appendChild(sel);
+    return lab;
+  }
+
+  /* ---------------- STAGE 3: allocation ---------------- */
+  function renderS3(host){
+    host.appendChild(el("p","eyebrow","Allocate Resources"));
+    host.appendChild(el("h2","q","Distribute 100 resource points"));
+    host.appendChild(el("p","lead","Spread all 100 points across the categories. Core technology and inventory need substantial support; training and communication matter; keep a small contingency; and don't over-fund marketing before systems and data are ready."));
+    var box=el("div","alloc");
+    CATS.forEach(function(c){
+      var row=el("div","arow");
+      row.appendChild(el("span","alabel",c.label));
+      var num=el("div","anum");
+      var minus=el("button",null,"&minus;"); minus.type="button"; minus.setAttribute("aria-label","Decrease "+c.label);
+      var inp=el("input"); inp.type="number"; inp.min="0"; inp.max="100"; inp.step="1"; inp.value=String(s3[c.id]);
+      inp.setAttribute("aria-label",c.label+" points");
+      var plus=el("button",null,"+"); plus.type="button"; plus.setAttribute("aria-label","Increase "+c.label);
+      minus.addEventListener("click",function(){ setAlloc(c.id, (s3[c.id]||0)-5, inp); });
+      plus.addEventListener("click",function(){ setAlloc(c.id, (s3[c.id]||0)+5, inp); });
+      inp.addEventListener("input",function(){ setAlloc(c.id, parseInt(inp.value||"0",10), inp, true); });
+      num.appendChild(minus); num.appendChild(inp); num.appendChild(plus);
+      row.appendChild(num);
+      box.appendChild(row);
+    });
+    host.appendChild(box);
+    var tot=el("div","alloc-total"); tot.id="allocTotal";
+    host.appendChild(tot);
+    updateAllocTotal();
+  }
+  function setAlloc(id,val,inp,fromInput){
+    if(isNaN(val)) val=0;
+    if(val<0) val=0; if(val>100) val=100;
+    s3[id]=val; if(inp && !fromInput) inp.value=String(val);
+    if(inp && fromInput) inp.value=String(val);
+    updateAllocTotal(); refresh();
+  }
+  function updateAllocTotal(){
+    var t=allocTotal(); var box=$("allocTotal"); if(!box) return;
+    var remaining=100-t;
+    box.className="alloc-total"+(t===100?" good":"");
+    box.innerHTML='<span>Allocated: <span class="amt">'+t+' / 100</span></span><span>'+(t===100?"All points allocated":(remaining>0?remaining+" points left to assign":Math.abs(remaining)+" points over — reduce somewhere"))+'</span>';
+    $("selNote").textContent = t===100 ? "Ready to continue" : "Distribute all 100 points";
+  }
+
+  /* ---------------- STAGE 4: employees ---------------- */
+  function renderS4(host){
+    host.appendChild(el("p","eyebrow","Communicate the Strategy & Prepare Employees"));
+    host.appendChild(el("h2","q","Choose the strongest response to each concern"));
+    host.appendChild(el("p","lead","For each employee concern, pick the response that best uses communication, training, and role clarity to support implementation."));
+    CONCERNS.forEach(function(c,i){
+      var card=el("div","qcard");
+      card.appendChild(el("p","qtext",(i+1)+". "+c.q));
+      var fs=el("fieldset"); var lg=el("legend",null,"Best response"); lg.style.fontSize="13px"; lg.id="s4lg-"+i; fs.appendChild(lg);
+      var box=el("div","options"); box.setAttribute("role","radiogroup"); box.setAttribute("aria-labelledby","s4lg-"+i);
+      c.opts.forEach(function(txt,oi){
+        box.appendChild(makeRadio("s4-"+i,oi,txt,s4[i]===oi,function(){ s4[i]=oi; markSel(box,oi); refresh(); }));
+      });
+      fs.appendChild(box); card.appendChild(fs); host.appendChild(card);
+    });
+  }
+
+  /* ---------------- STAGE 5: problems ---------------- */
+  function renderS5(host){
+    host.appendChild(el("p","eyebrow","Monitor Progress & Manage Execution"));
+    host.appendChild(el("h2","q","Respond to each implementation problem"));
+    host.appendChild(el("p","lead","For each problem, choose the strongest response, then identify the implementation area it involves. Problems in execution should be managed — not treated as reasons to change the strategy."));
+    PROBLEMS.forEach(function(p,i){
+      if(!s5[i]) s5[i]={resp:null,area:null};
+      var card=el("div","qcard");
+      card.appendChild(el("p","qtext",p.title));
+      card.appendChild(el("p",null,p.text));
+      // responses
+      var fs=el("fieldset"); var lg=el("legend",null,"Best response"); lg.style.fontSize="13px"; lg.id="s5r-"+i; fs.appendChild(lg);
+      var box=el("div","options"); box.setAttribute("role","radiogroup"); box.setAttribute("aria-labelledby","s5r-"+i);
+      p.opts.forEach(function(txt,oi){
+        box.appendChild(makeRadio("s5r-"+i,oi,txt,s5[i].resp===oi,function(){ s5[i].resp=oi; markSel(box,oi); refresh(); }));
+      });
+      fs.appendChild(box); card.appendChild(fs);
+      // area chips
+      var sub=el("div","subq");
+      sub.appendChild(el("p","sqlab","Which implementation area does this involve?"));
+      var chips=el("div","chips"); chips.setAttribute("role","radiogroup"); chips.setAttribute("aria-label","Implementation area for "+p.title);
+      AREAS.forEach(function(a,ai){
+        var chip=el("span","chip");
+        var id="s5a-"+i+"-"+ai;
+        var inp=el("input"); inp.type="radio"; inp.name="s5a-"+i; inp.id=id; if(s5[i].area===ai) inp.checked=true;
+        var lab=el("label",null,a); lab.setAttribute("for",id);
+        inp.addEventListener("change",function(){ s5[i].area=ai; refresh(); });
+        chip.appendChild(inp); chip.appendChild(lab); chips.appendChild(chip);
+      });
+      sub.appendChild(chips); card.appendChild(sub);
+      host.appendChild(card);
+    });
+  }
+
+  /* ---------------- STAGE 6: dashboard ---------------- */
+  function renderS6(host){
+    host.appendChild(el("p","eyebrow","Implementation Readiness Review"));
+    host.appendChild(el("h2","q","Classify each readiness signal"));
+    host.appendChild(el("p","lead","This is a readiness check before expanding the strategy — not a long-term evaluation. Mark each status as Ready, Needs Attention, or High Risk."));
+    var box=el("div","dash");
+    DASH.forEach(function(d,i){
+      var card=el("div","dcard");
+      card.appendChild(el("p","darea",d.area));
+      card.appendChild(el("p","dstat",d.stat));
+      var chips=el("div","chips"); chips.setAttribute("role","radiogroup"); chips.setAttribute("aria-label","Classify: "+d.area);
+      CLASSES.forEach(function(cl,ci){
+        var chip=el("span","chip");
+        var id="s6-"+i+"-"+ci;
+        var inp=el("input"); inp.type="radio"; inp.name="s6-"+i; inp.id=id; if(s6[i]===ci) inp.checked=true;
+        var lab=el("label",null,cl); lab.setAttribute("for",id);
+        inp.addEventListener("change",function(){ s6[i]=ci; refresh(); });
+        chip.appendChild(inp); chip.appendChild(lab); chips.appendChild(chip);
+      });
+      card.appendChild(chips); box.appendChild(card);
+    });
+    host.appendChild(box);
+  }
+
+  /* ---------- shared builders ---------- */
+  function makeRadio(name,i,html,checked,onchange){
+    var id=name+"-"+i;
+    var lab=el("label","opt"+(checked?" sel":"")); lab.setAttribute("for",id);
+    var inp=el("input"); inp.type="radio"; inp.name=name; inp.id=id; inp.value=String(i); if(checked) inp.checked=true;
+    var box=el("span","box",ICON_CHECK); box.setAttribute("aria-hidden","true");
+    var txt=el("span","otxt",html);
+    lab.appendChild(inp); lab.appendChild(box); lab.appendChild(txt);
+    inp.addEventListener("change",onchange);
+    return lab;
+  }
+  function markSel(box,oi){ box.querySelectorAll(".opt").forEach(function(o,k){ o.classList.toggle("sel",k===oi); }); }
+
+  /* ============================================================
+     NAVIGATION
+     ============================================================ */
+  function next(){
+    if(!complete(stage)) return;
+    if(stage<TOTAL-1){ stage++; renderStage(); }
+    else showResults();
+  }
+  function back(){ if(stage>0){ stage--; renderStage(); } }
+
+  /* ============================================================
+     RESULTS
+     ============================================================ */
+  function showResults(){
+    var results=[computeS1(),computeS2(),computeS3(),computeS4(),computeS5(),computeS6()];
+    var total=results.reduce(function(a,r){return a+r.pts;},0);
+    $("stageHost").classList.add("hidden");
+    $("results").classList.remove("hidden");
+    $("scoreNum").textContent=total;
+    $("ring").style.setProperty("--p", total);
+
+    var head, sub;
+    if(total>=90){ head="Excellent implementation plan"; sub="You sequenced the work, assigned clear ownership, resourced it well, and managed execution without losing the strategic direction."; }
+    else if(total>=75){ head="Strong work"; sub="Your plan holds together well. Review the stages where you lost a few points."; }
+    else if(total>=55){ head="Good progress"; sub="You're applying the implementation actions. Revisit resourcing, coordination, or problem responses to strengthen it."; }
+    else { head="Keep practicing"; sub="Go back through the stages — the feedback explains how each decision supports execution."; }
+    $("scoreHeadline").textContent=head; $("scoreSub").textContent=sub;
+
+    var names=["Sequencing implementation priorities","Assigning cross-functional ownership","Allocating limited resources","Preparing employees for change","Responding to implementation problems","Implementation readiness review"];
+    var bd=$("breakdown"); bd.innerHTML="";
+    results.forEach(function(r,i){
+      var pctw=Math.round(r.pts/r.max*100);
+      var div=el("div","brow");
+      div.innerHTML='<span class="bname">'+names[i]+'</span><span class="btrack" aria-hidden="true"><span style="width:'+pctw+'%"></span></span><span class="bnum">'+r.pts+' / '+r.max+'</span>';
+      bd.appendChild(div);
+    });
+
+    // strengths / improvements based on stage performance
+    var strengths=$("strengths"), improve=$("improve"); strengths.innerHTML=""; improve.innerHTML="";
+    var labels=["prioritizing initiatives by dependency","assigning clear cross-functional ownership","allocating resources to the right areas","preparing employees through communication and training","managing execution problems without changing the strategy","reviewing implementation readiness honestly"];
+    results.forEach(function(r,i){
+      var li=el("li",null,(r.pts>=r.max*0.7?"You did well at ":"Revisit ")+labels[i]+".");
+      if(r.pts>=r.max*0.7) strengths.appendChild(li); else improve.appendChild(li);
+    });
+    if(!strengths.children.length) strengths.appendChild(el("li",null,"Work through the stages again to build clear strengths across the process."));
+    if(!improve.children.length) improve.appendChild(el("li",null,"No major gaps — every area met a solid standard. Nicely coordinated."));
+
+    $("results").focus();
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+
+  /* ============================================================
+     START / RESET
+     ============================================================ */
+  function resetState(){
+    stage=0;
+    s1order=["marketing","training","platform","inventory"];
+    s2={}; s3={platform:0,inventory:0,training:0,marketing:0,comm:0,contingency:0};
+    s4={}; s5={}; s6={};
+  }
+  function start(){ resetState(); $("intro").classList.add("hidden"); $("results").classList.add("hidden"); $("stageHost").classList.remove("hidden"); renderStage(); }
+  function restart(){ resetState(); $("results").classList.add("hidden"); $("stageHost").classList.add("hidden"); $("intro").classList.remove("hidden"); window.scrollTo({top:0,behavior:"smooth"}); $("startBtn").focus(); }
+
+  /* ---------- wire up ---------- */
+  $("startBtn").addEventListener("click", start);
+  $("nextBtn").addEventListener("click", next);
+  $("backBtn").addEventListener("click", back);
+  $("restartBtn").addEventListener("click", restart);
+})();
+</script>
+</body>
+</html>
